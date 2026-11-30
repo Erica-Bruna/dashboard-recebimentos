@@ -339,3 +339,40 @@ function renderizarGraficoPizza(recebido, receber, atrasados, dataInicio, dataFi
     }
   });
 }
+
+function exportarTabelaCSV() {
+  const tbody = document.getElementById('tb-dia');
+  if (!tbody) return;
+
+  const linhas = tbody.querySelectorAll('tr');
+  if (linhas.length === 0) {
+    alert('Não há dados na tabela para exportar.');
+    return;
+  }
+
+  if (linhas.length === 1 && linhas[0].innerText.includes('Nenhum registro encontrado')) {
+    alert('Nenhum registro encontrado para exportar.');
+    return;
+  }
+
+  const separador = ';';
+  const linhasCSV = [];
+
+  linhasCSV.push(['Cliente', 'Status', 'Vencimento', 'NF', 'Valor'].join(separador));
+
+  linhas.forEach((tr) => {
+    const colunas = tr.querySelectorAll('td');
+    if (colunas.length === 0) return;
+
+    if (colunas.length === 2) {
+      const labelTotal = colunas[0].innerText.trim().replace(/"/g, '""');
+      const valorTotal = colunas[1].innerText.trim().replace(/"/g, '""');
+      linhasCSV.push([`"${labelTotal}"`, '', '', '', `"${valorTotal}"`].join(separador));
+      return;
+    }
+
+    if (colunas.length >= 4) {
+      const textoClienteCompleto = colunas[0].innerText.trim();
+      const vencimento = colunas[1].innerText.trim();
+      const nf = colunas[2].innerText.trim();
+      const valor = colunas[3].innerText.trim();
