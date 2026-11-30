@@ -341,38 +341,94 @@ function renderizarGraficoPizza(recebido, receber, atrasados, dataInicio, dataFi
 }
 
 function exportarTabelaCSV() {
-  const tbody = document.getElementById('tb-dia');
-  if (!tbody) return;
-
-  const linhas = tbody.querySelectorAll('tr');
-  if (linhas.length === 0) {
-    alert('Não há dados na tabela para exportar.');
-    return;
-  }
-
-  if (linhas.length === 1 && linhas[0].innerText.includes('Nenhum registro encontrado')) {
-    alert('Nenhum registro encontrado para exportar.');
-    return;
-  }
-
-  const separador = ';';
-  const linhasCSV = [];
-
-  linhasCSV.push(['Cliente', 'Status', 'Vencimento', 'NF', 'Valor'].join(separador));
-
-  linhas.forEach((tr) => {
-    const colunas = tr.querySelectorAll('td');
-    if (colunas.length === 0) return;
-
-    if (colunas.length === 2) {
-      const labelTotal = colunas[0].innerText.trim().replace(/"/g, '""');
-      const valorTotal = colunas[1].innerText.trim().replace(/"/g, '""');
-      linhasCSV.push([`"${labelTotal}"`, '', '', '', `"${valorTotal}"`].join(separador));
+  try {
+    const tbody = document.getElementById('tb-dia');
+    if (!tbody) {
+      alert('Tabela de recebimentos não encontrada.');
       return;
     }
 
-    if (colunas.length >= 4) {
-      const textoClienteCompleto = colunas[0].innerText.trim();
-      const vencimento = colunas[1].innerText.trim();
-      const nf = colunas[2].innerText.trim();
-      const valor = colunas[3].innerText.trim();
+    const linhas = tbody.querySelectorAll('tr');
+    if (linhas.length === 0) {
+      alert('Não há dados na tabela para exportar.');
+      return;
+    }
+
+    const textoUnico = tbody.innerText || '';
+    if (linhas.length === 1 && textoUnico.includes('Nenhum registro encontrado')) {
+      alert('Nenhum registro encontrado para exportar com os filtros atuais.');
+      return;
+    }
+
+    const separador = ';';
+    const linhasCSV = [];
+    linhasCSV.push(['Cliente', 'Status', 'Vencimento', 'NF', 'Valor'].join(separador));
+
+    linhas.forEach((tr) => {
+      const colunas = tr.querySelectorAll('td');
+      if (colunas.length === 0) return;
+
+      if (colunas.length === 2) {
+        const labelTotal = (colunas[0].innerText || '').trim().replace(/"/g, '""');
+        const valorTotal = (colunas[1].innerText || '').trim().replace(/"/g, '""');
+        linhasCSV.push([`"${labelTotal}"`, '', '', '', `"${valorTotal}"`].join(separador));
+        return;
+      }
+
+      if (colunas.length >= 4) {
+        const textoClienteCompleto = (colunas[0].innerText || '').trim();
+        const vencimento = (colunas[1].innerText || '').trim();
+        const nf = (colunas[2].innerText || '').trim();
+        const valor = (colunas[3].innerText || '').trim();
+
+        let cliente = textoClienteCompleto;
+        let status = '';
+        const matchStatus = textoClienteCompleto.match(/\(([^)]+)\)\s*$/);
+        if (matchStatus) {
+          status = matchStatus[1].trim();
+          cliente = textoClienteCompleto.replace(matchStatus[0], '').trim();
+        }
+
+        const formatarCelula = (val) => `"${String(val).replace(/"/g, '""')}"`;
+
+        linhasCSV.push([
+          formatarCelula(cliente),
+          formatarCelula(status),
+          formatarCelula(vencimento),
+          formatarCelula(nf),
+          formatarCelula(valor)
+        ].join(separador));
+      }
+    });
+
+    const conteudoCSV = '\uFEFF' + linhasCSV.join('\r\n');
+    const blob = new Blob([conteudoCSV], { type: 'text/csv;charset=utf-8;' });
+
+    const dataInicio = document.getElementById('filtro-data-inicio')?.value || 'inicio';
+    const dataFim = document.getElementById('filtro-data-fim')?.value || 'fim';
+    const nomeArquivo = `recebimentos_reach_${dataInicio}_a_${dataFim}.csv`;
+
+    // Suporte para navegadores antigos com msSaveOrOpenBlob
+    if (window.navigator && window.navigator.msSaveOrOpenBlob) {
+      window.navigator.msSaveOrOpenBlob(blob, nomeArquivo);
+      return;
+    }
+
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = nomeArquivo;
+    link.style.display = 'none';
+
+    document.body.appendChild(link);
+    link.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, view: window }));
+
+    setTimeout(() => {
+      document.body.removeChild(link);
+      URL.revokeObjectURL(url);
+    }, 1000);
+  } catch (erro) {
+    console.error('Erro ao exportar CSV:', erro);
+    alert('Não foi possível gerar o arquivo para download.');
+  }
+}
